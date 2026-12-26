@@ -93,6 +93,19 @@ jobs:
           }
           EOF
 
+      - name: Mostrar codigo de la app
+        run: |
+          PROJECT_DIR=$(cat /tmp/project_dir.txt)
+          cd "$PROJECT_DIR"
+          echo "=== AndroidManifest.xml ==="
+          find . -name "AndroidManifest.xml" -exec cat {} \;
+          echo "=== MainActivity.kt ==="
+          find . -name "MainActivity.kt" -exec cat {} \;
+          echo "=== ARCHIVOS EN app/src ==="
+          find app/src -type f | head -n 100
+          echo "=== app.js si existe ==="
+          cat app.js 2>/dev/null | head -n 100 || echo "no hay app.js en raiz"
+
       - name: Compilar APK
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
