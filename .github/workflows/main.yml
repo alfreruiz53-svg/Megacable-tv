@@ -24,23 +24,69 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
           unzip -q gradle-8.5-bin.zip -d /tmp
           echo "/tmp/gradle-8.5/bin" >> $GITHUB_PATH
-          /tmp/gradle-8.5/bin/gradle --version
 
       - name: Descomprimir proyecto
         run: |
           unzip -q "MegaTV-Irapuato-APK-COMPLETO (1).zip" -d extracted
-          echo "=== QUE HAY ADENTRO ==="
           find extracted -type f | head -n 100
+
+      - name: Arreglar archivos rotos
+        run: |
+          PROJECT_DIR=$(dirname $(find extracted -name "settings.gradle" | head -n 1))
+          echo "Proyecto en: $PROJECT_DIR"
+          echo "$PROJECT_DIR" > /tmp/project_dir.txt
+          cd "$PROJECT_DIR"
+          echo "=== ANTES settings.gradle ==="
+          cat settings.gradle
+          echo "=== ANTES build.gradle ==="
+          cat build.gradle
+          # Reescribir settings.gradle bueno
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MegaTV Irapuato"
+          include ':app'
+          EOF
+          # Reescribir build.gradle raiz bueno
+          cat > build.gradle <<'EOF'
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.2.2'
+                  classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.22'
+              }
+          }
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+          echo "=== DESPUES settings.gradle ==="
+          cat settings.gradle
 
       - name: Compilar APK
         run: |
-          PROJECT_DIR=$(dirname $(find extracted -name "settings.gradle" | head -n 1))
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR=$(dirname $(find extracted -name "build.gradle" | head -n 1))
-          fi
-          echo "Proyecto en: $PROJECT_DIR"
+          PROJECT_DIR=$(cat /tmp/project_dir.txt)
           cd "$PROJECT_DIR"
           ls -la
+          cat app/build.gradle || echo "NO HAY app/build.gradle"
           if [ -f "gradlew" ]; then
             chmod +x gradlew
             ./gradlew assembleDebug --stacktrace
