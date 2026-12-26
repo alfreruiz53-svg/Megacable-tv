@@ -19,19 +19,38 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.2.2'
+
       - name: Descomprimir proyecto
         run: |
           unzip -q "MegaTV-Irapuato-APK-COMPLETO (1).zip" -d extracted
-          echo "=== CONTENIDO ==="
-          ls -R extracted | head -n 200
+          echo "=== QUE HAY ADENTRO ==="
+          find extracted -type f | head -n 100
+          echo "=== BUSCANDO GRADLEW ==="
+          find extracted -name "gradlew" -o -name "build.gradle" -o -name "settings.gradle" | head -n 50
 
       - name: Compilar APK
         run: |
-          PROJECT_DIR=$(dirname $(find extracted -name "gradlew" -type f | head -n 1))
+          echo "=== BUSCANDO PROYECTO ==="
+          # Buscar donde esta settings.gradle o app/build.gradle
+          PROJECT_DIR=$(dirname $(find extracted -name "settings.gradle" | head -n 1))
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR=$(dirname $(find extracted -name "build.gradle" | head -n 1))
+          fi
           echo "Proyecto en: $PROJECT_DIR"
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ls -la
+          if [ -f "gradlew" ]; then
+            echo "Usando gradlew del proyecto"
+            chmod +x gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            echo "No hay gradlew, usando gradle del sistema"
+            gradle assembleDebug --stacktrace
+          fi
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
