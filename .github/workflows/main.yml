@@ -25,33 +25,20 @@ jobs:
         run: |
           ls *.zip || true
           for z in *.zip; do [ -f "$z" ] && unzip -o "$z"; done
-          # Buscar donde quedo la carpeta app
           find . -maxdepth 4 -name "app" -type d > /tmp/dirs.txt
-          cat /tmp/dirs.txt
           D=$(head -n 1 /tmp/dirs.txt | xargs dirname)
           echo "$D" > /tmp/project_dir.txt
-          echo "PROJECT_DIR=$D"
 
       - name: Arreglar archivos rotos
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
-          echo "Usando $PROJECT_DIR"
           cd "$PROJECT_DIR"
 
           cat > settings.gradle <<'EOF'
-          pluginManagement {
-            repositories {
-              google()
-              mavenCentral()
-              gradlePluginPortal()
-            }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
             repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
-            repositories {
-              google()
-              mavenCentral()
-            }
+            repositories { google(); mavenCentral() }
           }
           rootProject.name = "MegaTV Irapuato"
           include ':app'
@@ -65,28 +52,13 @@ jobs:
           EOF
 
           cat > app/build.gradle <<'EOF'
-          plugins {
-            id 'com.android.application'
-            id 'org.jetbrains.kotlin.android'
-          }
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
           android {
             namespace 'com.megatv.irapuato'
             compileSdk 34
-            defaultConfig {
-              applicationId "com.megatv.irapuato"
-              minSdk 21
-              targetSdk 34
-              versionCode 1
-              versionName "1.0"
-            }
-            buildTypes {
-              release { minifyEnabled false }
-              debug { minifyEnabled false }
-            }
-            compileOptions {
-              sourceCompatibility JavaVersion.VERSION_17
-              targetCompatibility JavaVersion.VERSION_17
-            }
+            defaultConfig { applicationId "com.megatv.irapuato"; minSdk 21; targetSdk 34; versionCode 2; versionName "1.1" }
+            buildTypes { release { minifyEnabled false }; debug { minifyEnabled false } }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
             kotlinOptions { jvmTarget = '17' }
           }
           dependencies {
@@ -96,9 +68,9 @@ jobs:
           }
           EOF
 
-          # --- ESTE ES EL ARREGLO DEL CIERRE ---
           mkdir -p app/src/main/java/com/megatv/irapuato
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/assets/www
 
           cat > app/src/main/java/com/megatv/irapuato/MainActivity.kt <<'EOF'
           package com.megatv.irapuato
@@ -123,25 +95,22 @@ jobs:
                 s.cacheMode = WebSettings.LOAD_DEFAULT
                 s.allowFileAccess = true
                 s.allowContentAccess = true
+                s.allowUniversalAccessFromFileURLs = true
+                s.allowFileAccessFromFileURLs = true
                 w.webViewClient = WebViewClient()
                 w.webChromeClient = WebChromeClient()
                 setContentView(w)
                 w.loadUrl("file:///android_asset/www/index.html")
               } catch (e: Exception) {
                 val t = TextView(this)
-                t.text = "MegaTV Irapuato\n\nLa vista web no pudo iniciar en este telefono.\nError: " + e.message
+                t.text = "MegaTV Irapuato\nError: " + e.message
                 t.textSize = 18f
-                t.setPadding(40, 80, 40, 40)
                 setContentView(t)
               }
             }
             override fun onBackPressed() {
               val w = webView
               if (w != null && w.canGoBack()) { w.goBack() } else { super.onBackPressed() }
-            }
-            override fun onDestroy() {
-              try { webView?.destroy() } catch (e: Exception) {}
-              super.onDestroy()
             }
           }
           EOF
@@ -163,32 +132,182 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET" />
             <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-            <application
-              android:allowBackup="true"
-              android:label="MegaTV Irapuato"
-              android:theme="@style/Theme.MegaTV"
-              android:usesCleartextTraffic="true">
-              <activity
-                android:name=".MainActivity"
-                android:exported="true"
-                android:screenOrientation="landscape">
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN" />
-                  <category android:name="android.intent.category.LAUNCHER" />
-                </intent-filter>
+            <application android:allowBackup="true" android:label="MegaTV Irapuato" android:theme="@style/Theme.MegaTV" android:usesCleartextTraffic="true">
+              <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
+                <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
               </activity>
             </application>
           </manifest>
           EOF
 
-      - name: Mostrar codigo de la app
-        run: |
-          PROJECT_DIR=$(cat /tmp/project_dir.txt)
-          cd "$PROJECT_DIR"
-          echo "=== MainActivity.kt ==="
-          cat app/src/main/java/com/megatv/irapuato/MainActivity.kt || echo "NO EXISTE"
-          echo "=== ARCHIVOS EN app/src ==="
-          find app/src -type f | sort
+          # ====== AQUI VA LA APP COMPLETA ======
+          cat > app/src/main/assets/www/index.html <<'EOF'
+          <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>MegaTV Irapuato</title><link rel="stylesheet" href="style.css">
+          <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script></head>
+          <body>
+          <header><h1>📺 MegaTV <span>Irapuato</span></h1><div id="status">Listo</div></header>
+          <nav>
+            <button onclick="showTab('m3u')" class="active">M3U</button>
+            <button onclick="showTab('xtream')">Xtream</button>
+            <button onclick="showTab('stalker')">Stalker</button>
+            <button onclick="showTab('youtube')">YouTube</button>
+            <button onclick="showTab('player')">▶ Reproductor</button>
+          </nav>
+          <main>
+            <section id="tab-m3u" class="tab">
+              <h2>Lista M3U</h2>
+              <input id="m3uUrl" placeholder="Pega tu link M3U aquí. Ej: http://servidor.com/get.php?username=...&type=m3u">
+              <button class="btn" onclick="cargarM3U()">Cargar lista por link</button>
+              <label class="file">O cargar archivo .m3u desde el celular <input type="file" id="m3uFile" accept=".m3u,.txt" onchange="cargarM3UArchivo(event)"></label>
+              <input id="buscarM3U" placeholder="🔍 Buscar canal..." oninput="filtrarLista()">
+              <div id="listaM3U" class="lista">Aún no hay canales. Pega tu lista y dale Cargar.</div>
+            </section>
+            <section id="tab-xtream" class="tab hidden">
+              <h2>Xtream Codes</h2>
+              <input id="xHost" placeholder="Servidor. Ej: http://mi-servidor.com:8080">
+              <input id="xUser" placeholder="Usuario Xtream">
+              <input id="xPass" placeholder="Contraseña Xtream">
+              <button class="btn" onclick="conectarXtream()">Conectar Xtream</button>
+              <div id="listaXtream" class="lista">Ingresa tus datos de Xtream.</div>
+            </section>
+            <section id="tab-stalker" class="tab hidden">
+              <h2>Stalker Portal</h2>
+              <input id="sPortal" placeholder="Portal. Ej: http://portal.com/stalker_portal">
+              <input id="sMac" placeholder="MAC. Ej: 00:1A:79:XX:XX:XX" value="00:1A:79:12:34:56">
+              <button class="btn" onclick="conectarStalker()">Conectar Stalker</button>
+              <p class="tip">Si te dice error de CORS, es porque ese portal bloquea conexión desde apps. Prueba con otro portal o usa M3U.</p>
+              <div id="listaStalker" class="lista">Ingresa portal y MAC.</div>
+            </section>
+            <section id="tab-youtube" class="tab hidden">
+              <h2>Buscar en YouTube</h2>
+              <input id="ytQuery" placeholder="Buscar en YouTube. Ej: noticias en vivo, música, fútbol">
+              <button class="btn red" onclick="buscarYouTube()">🔍 Buscar</button>
+              <div id="listaYT" class="lista">Busca algo y toca un video para verlo.</div>
+            </section>
+            <section id="tab-player" class="tab hidden">
+              <h2>Reproduciendo</h2>
+              <div id="ahora">Nada en reproducción</div>
+              <video id="video" controls autoplay playsinline></video>
+              <div id="ytPlayer"></div>
+            </section>
+          </main>
+          <script src="app.js"></script>
+          </body></html>
+          EOF
+
+          cat > app/src/main/assets/www/style.css <<'EOF'
+          *{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#fff;font-family:Arial,sans-serif}
+          header{background:#c00;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+          header h1{margin:0;font-size:22px}header h1 span{color:#ffd700;font-size:16px}
+          #status{font-size:13px;background:#0008;padding:6px 10px;border-radius:20px}
+          nav{display:flex;gap:6px;padding:8px;background:#111;overflow-x:auto}
+          nav button{border:0;background:#222;color:#fff;padding:10px 16px;border-radius:20px;white-space:nowrap}
+          nav button.active{background:#e60000}
+          main{padding:12px}h2{margin:6px 0 10px}
+          input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:15px}
+          .btn{background:#e60000;color:#fff;border:0;padding:13px;width:100%;border-radius:10px;font-size:16px;font-weight:bold;margin:6px 0}
+          .btn.red{background:#ff0000}.file{display:block;background:#1a1a1a;padding:12px;border-radius:10px;margin:6px 0}
+          .lista{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+          .canal{background:#1c1c1c;border-radius:10px;padding:8px;cursor:pointer;border:1px solid #333}
+          .canal:hover{border-color:#e60000}.canal img{width:100%;height:80px;object-fit:contain;background:#000;border-radius:8px}
+          .canal b{font-size:13px;display:block;margin-top:6px;overflow:hidden}.hidden{display:none}
+          #video{width:100%;max-height:60vh;background:#000;border-radius:12px}
+          #ahora{margin-bottom:10px;font-weight:bold}.tip{color:#aaa;font-size:13px}
+          .yt{cursor:pointer;background:#1c1c1c;border-radius:10px;overflow:hidden}.yt img{width:100%}
+          .yt p{padding:8px;margin:0;font-size:13px}
+          EOF
+
+          cat > app/src/main/assets/www/app.js <<'EOF'
+          let canales=[], hls=null;
+          function showTab(id){document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));}
+          function setStatus(t){document.getElementById('status').innerText=t;}
+          function play(url,nombre){
+            document.getElementById('ahora').innerText='▶ '+nombre;
+            document.getElementById('ytPlayer').innerHTML='';
+            let v=document.getElementById('video'); v.style.display='block';
+            if(hls){hls.destroy();hls=null;}
+            if(url.includes('.m3u8')){
+              if(Hls.isSupported()){hls=new Hls();hls.loadSource(url);hls.attachMedia(v);hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play());}
+              else if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;v.play();}
+            } else { v.src=url; v.play().catch(e=>setStatus('Error al reproducir: '+e.message)); }
+            showTab('player'); window.scrollTo(0,0);
+          }
+          function pintar(lista, cont){
+            let d=document.getElementById(cont);
+            if(!lista.length){d.innerHTML='No se encontraron canales.';return;}
+            d.innerHTML=lista.map((c,i)=>`<div class="canal" onclick="play('${c.url.replace(/'/g,"")}','${(c.name||'Canal').replace(/'/g,"")}')">${c.logo?`<img src="${c.logo}">`:'<div style="height:80px;background:#222;display:flex;align-items:center;justify-content:center;font-size:30px">📺</div>'}<b>${c.name||'Canal'}</b><small>${c.group||''}</small></div>`).join('');
+          }
+          async function cargarM3U(){
+            let url=document.getElementById('m3uUrl').value.trim();
+            if(!url){alert('Pega primero tu link M3U');return;}
+            setStatus('Cargando M3U...');
+            try{let r=await fetch(url); let txt=await r.text(); canales=parseM3U(txt); pintar(canales,'listaM3U'); setStatus('M3U: '+canales.length+' canales');}
+            catch(e){setStatus('Error M3U: '+e.message); alert('No se pudo cargar. Revisa el link o tu internet. Algunos servidores bloquean apps.');}
+          }
+          function cargarM3UArchivo(e){let f=e.target.files[0]; if(!f)return; let rd=new FileReader(); rd.onload=()=>{canales=parseM3U(rd.result); pintar(canales,'listaM3U'); setStatus('Archivo: '+canales.length+' canales');}; rd.readAsText(f);}
+          function parseM3U(txt){
+            let lines=txt.split(/\r?\n/), out=[], cur={};
+            lines.forEach(l=>{l=l.trim(); if(l.startsWith('#EXTINF')){let m=l.match(/tvg-logo="([^"]*)"/); let g=l.match(/group-title="([^"]*)"/); cur={name:l.split(',').slice(1).join(',').trim(), logo:m?m[1]:'', group:g?g[1]:''};} else if(l.startsWith('http')){cur.url=l; out.push(cur); cur={};}});
+            return out;
+          }
+          function filtrarLista(){let q=document.getElementById('buscarM3U').value.toLowerCase(); pintar(canales.filter(c=>c.name.toLowerCase().includes(q)),'listaM3U');}
+          async function conectarXtream(){
+            let host=document.getElementById('xHost').value.trim().replace(/\/$/,'');
+            let user=document.getElementById('xUser').value.trim();
+            let pass=document.getElementById('xPass').value.trim();
+            if(!host||!user||!pass){alert('Llena servidor, usuario y contraseña');return;}
+            setStatus('Conectando Xtream...');
+            try{
+              let r=await fetch(`${host}/player_api.php?username=${user}&password=${pass}&action=get_live_streams`);
+              let j=await r.json();
+              if(!Array.isArray(j)) throw new Error('Datos incorrectos. Revisa usuario y contraseña');
+              let lista=j.map(s=>({name:s.name, group:s.category_name||'', logo:s.stream_icon||'', url:`${host}/live/${user}/${pass}/${s.stream_id}.m3u8`}));
+              pintar(lista,'listaXtream'); setStatus('Xtream: '+lista.length+' canales');
+            }catch(e){setStatus('Error Xtream'); alert('No conectó Xtream: '+e.message+'\nRevisa servidor, usuario y contraseña.');}
+          }
+          async function conectarStalker(){
+            let portal=document.getElementById('sPortal').value.trim().replace(/\/$/,'');
+            let mac=document.getElementById('sMac').value.trim();
+            if(!portal||!mac){alert('Pon portal y MAC');return;}
+            setStatus('Conectando Stalker...');
+            try{
+              let h=await fetch(`${portal}/portal.php?type=stalker_portal&action=handshake&type=stalker&JsHttpRequest=1-xml`,{headers:{'Cookie':'mac='+mac}});
+              let hj=await h.json(); let token=hj.js?.token;
+              if(!token) throw new Error('No dio token');
+              let r=await fetch(`${portal}/portal.php?type=itv&action=get_all_channels&JsHttpRequest=1-xml`,{headers:{'Authorization':'Bearer '+token}});
+              let j=await r.json(); let arr=j.js?.data||[];
+              let lista=arr.map(c=>({name:c.name, group:'', logo:c.logo||'', url: c.cmd||''}));
+              // Stalker usa cmd://, muchos canales necesitan el link real. Si sale cmd://, usa M3U de ese mismo portal.
+              pintar(lista,'listaStalker'); setStatus('Stalker conectado: '+lista.length);
+            }catch(e){setStatus('Error Stalker'); alert('Stalker no conectó: '+e.message+'\nMuchos portales Stalker bloquean apps. Mejor usa su lista M3U o Xtream si te la dan.');}
+          }
+          async function buscarYouTube(){
+            let q=document.getElementById('ytQuery').value.trim();
+            if(!q){alert('Escribe que quieres buscar');return;}
+            setStatus('Buscando en YouTube...');
+            try{
+              let r=await fetch('https://yt.lemnoslife.com/noKey/search?part=snippet&q='+encodeURIComponent(q));
+              let j=await r.json();
+              let items=j.items||[];
+              let d=document.getElementById('listaYT');
+              if(!items.length){d.innerHTML='Sin resultados';return;}
+              d.innerHTML=items.map(v=>{
+                let id=v.id?.videoId||''; let t=(v.snippet?.title||'Video').replace(/'/g,'');
+                let img=v.snippet?.thumbnails?.medium?.url||'';
+                return `<div class="yt" onclick="playYT('${id}','${t}')"><img src="${img}"><p>${t}</p></div>`;
+              }).join('');
+              setStatus('YouTube: '+items.length+' resultados');
+            }catch(e){setStatus('Error YouTube'); alert('Error YouTube: '+e.message);}
+          }
+          function playYT(id,titulo){
+            document.getElementById('ahora').innerText='▶ '+titulo;
+            document.getElementById('video').style.display='none';
+            if(hls){hls.destroy();hls=null;}
+            document.getElementById('ytPlayer').innerHTML=`<iframe width="100%" height="360" src="https://www.youtube.com/embed/${id}?autoplay=1" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+            showTab('player');
+          }
+          EOF
 
       - name: Compilar APK
         run: |
