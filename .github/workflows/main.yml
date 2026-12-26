@@ -8,19 +8,16 @@ jobs:
     steps:
       - name: Descargar repo
         uses: actions/checkout@v4
-
       - name: Instalar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
       - name: Instalar Gradle 8.5 a mano
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
           unzip -q gradle-8.5-bin.zip
           echo "$PWD/gradle-8.5/bin" >> $GITHUB_PATH
-
       - name: Descomprimir proyecto
         run: |
           ls *.zip || true
@@ -28,12 +25,10 @@ jobs:
           find . -maxdepth 4 -name "app" -type d > /tmp/dirs.txt
           D=$(head -n 1 /tmp/dirs.txt | xargs dirname)
           echo "$D" > /tmp/project_dir.txt
-
       - name: Arreglar archivos rotos
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
           cd "$PROJECT_DIR"
-
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
@@ -43,20 +38,18 @@ jobs:
           rootProject.name = "MegaTV Irapuato"
           include ':app'
           EOF
-
           cat > build.gradle <<'EOF'
           plugins {
             id 'com.android.application' version '8.2.2' apply false
             id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
           }
           EOF
-
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
           android {
             namespace 'com.megatv.irapuato'
             compileSdk 34
-            defaultConfig { applicationId "com.megatv.irapuato"; minSdk 21; targetSdk 34; versionCode 2; versionName "1.1" }
+            defaultConfig { applicationId "com.megatv.irapuato"; minSdk 21; targetSdk 34; versionCode 3; versionName "1.2" }
             buildTypes { release { minifyEnabled false }; debug { minifyEnabled false } }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
             kotlinOptions { jvmTarget = '17' }
@@ -67,11 +60,9 @@ jobs:
             implementation 'androidx.webkit:webkit:1.9.0'
           }
           EOF
-
           mkdir -p app/src/main/java/com/megatv/irapuato
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/assets/www
-
           cat > app/src/main/java/com/megatv/irapuato/MainActivity.kt <<'EOF'
           package com.megatv.irapuato
           import android.os.Bundle
@@ -97,6 +88,7 @@ jobs:
                 s.allowContentAccess = true
                 s.allowUniversalAccessFromFileURLs = true
                 s.allowFileAccessFromFileURLs = true
+                s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 w.webViewClient = WebViewClient()
                 w.webChromeClient = WebChromeClient()
                 setContentView(w)
@@ -114,7 +106,6 @@ jobs:
             }
           }
           EOF
-
           cat > app/src/main/res/values/themes.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -126,7 +117,6 @@ jobs:
             </style>
           </resources>
           EOF
-
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -139,8 +129,6 @@ jobs:
             </application>
           </manifest>
           EOF
-
-          # ====== AQUI VA LA APP COMPLETA ======
           cat > app/src/main/assets/www/index.html <<'EOF'
           <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>MegaTV Irapuato</title><link rel="stylesheet" href="style.css">
@@ -157,11 +145,15 @@ jobs:
           <main>
             <section id="tab-m3u" class="tab">
               <h2>Lista M3U</h2>
-              <input id="m3uUrl" placeholder="Pega tu link M3U aquí. Ej: http://servidor.com/get.php?username=...&type=m3u">
+              <input id="m3uUrl" placeholder="Pega tu link M3U aquí">
               <button class="btn" onclick="cargarM3U()">Cargar lista por link</button>
-              <label class="file">O cargar archivo .m3u desde el celular <input type="file" id="m3uFile" accept=".m3u,.txt" onchange="cargarM3UArchivo(event)"></label>
+              <button class="btn" style="background:#333" onclick="probarLista()">🧪 Probar con lista de ejemplo</button>
+              <label class="file">O cargar archivo .m3u <input type="file" id="m3uFile" accept=".m3u,.txt" onchange="cargarM3UArchivo(event)"></label>
+              <p class="tip">Si el link no carga, copia el contenido de tu lista y pégalo abajo:</p>
+              <textarea id="m3uTexto" placeholder="Pega aquí todo el texto de tu .m3u que empieza con #EXTM3U..."></textarea>
+              <button class="btn" onclick="cargarM3UPegado()">Cargar lista pegada en texto</button>
               <input id="buscarM3U" placeholder="🔍 Buscar canal..." oninput="filtrarLista()">
-              <div id="listaM3U" class="lista">Aún no hay canales. Pega tu lista y dale Cargar.</div>
+              <div id="listaM3U" class="lista">Aún no hay canales.</div>
             </section>
             <section id="tab-xtream" class="tab hidden">
               <h2>Xtream Codes</h2>
@@ -169,21 +161,20 @@ jobs:
               <input id="xUser" placeholder="Usuario Xtream">
               <input id="xPass" placeholder="Contraseña Xtream">
               <button class="btn" onclick="conectarXtream()">Conectar Xtream</button>
-              <div id="listaXtream" class="lista">Ingresa tus datos de Xtream.</div>
+              <div id="listaXtream" class="lista"></div>
             </section>
             <section id="tab-stalker" class="tab hidden">
               <h2>Stalker Portal</h2>
               <input id="sPortal" placeholder="Portal. Ej: http://portal.com/stalker_portal">
               <input id="sMac" placeholder="MAC. Ej: 00:1A:79:XX:XX:XX" value="00:1A:79:12:34:56">
               <button class="btn" onclick="conectarStalker()">Conectar Stalker</button>
-              <p class="tip">Si te dice error de CORS, es porque ese portal bloquea conexión desde apps. Prueba con otro portal o usa M3U.</p>
-              <div id="listaStalker" class="lista">Ingresa portal y MAC.</div>
+              <div id="listaStalker" class="lista"></div>
             </section>
             <section id="tab-youtube" class="tab hidden">
               <h2>Buscar en YouTube</h2>
-              <input id="ytQuery" placeholder="Buscar en YouTube. Ej: noticias en vivo, música, fútbol">
+              <input id="ytQuery" placeholder="Buscar en YouTube...">
               <button class="btn red" onclick="buscarYouTube()">🔍 Buscar</button>
-              <div id="listaYT" class="lista">Busca algo y toca un video para verlo.</div>
+              <div id="listaYT" class="lista"></div>
             </section>
             <section id="tab-player" class="tab hidden">
               <h2>Reproduciendo</h2>
@@ -195,32 +186,32 @@ jobs:
           <script src="app.js"></script>
           </body></html>
           EOF
-
           cat > app/src/main/assets/www/style.css <<'EOF'
           *{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#fff;font-family:Arial,sans-serif}
           header{background:#c00;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
           header h1{margin:0;font-size:22px}header h1 span{color:#ffd700;font-size:16px}
-          #status{font-size:13px;background:#0008;padding:6px 10px;border-radius:20px}
+          #status{font-size:12px;background:#0008;padding:6px 10px;border-radius:20px;max-width:45%;text-align:right}
           nav{display:flex;gap:6px;padding:8px;background:#111;overflow-x:auto}
           nav button{border:0;background:#222;color:#fff;padding:10px 16px;border-radius:20px;white-space:nowrap}
           nav button.active{background:#e60000}
           main{padding:12px}h2{margin:6px 0 10px}
-          input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:15px}
+          input,textarea{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:15px}
+          textarea{min-height:110px}
           .btn{background:#e60000;color:#fff;border:0;padding:13px;width:100%;border-radius:10px;font-size:16px;font-weight:bold;margin:6px 0}
           .btn.red{background:#ff0000}.file{display:block;background:#1a1a1a;padding:12px;border-radius:10px;margin:6px 0}
           .lista{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
           .canal{background:#1c1c1c;border-radius:10px;padding:8px;cursor:pointer;border:1px solid #333}
-          .canal:hover{border-color:#e60000}.canal img{width:100%;height:80px;object-fit:contain;background:#000;border-radius:8px}
-          .canal b{font-size:13px;display:block;margin-top:6px;overflow:hidden}.hidden{display:none}
+          .canal img{width:100%;height:80px;object-fit:contain;background:#000;border-radius:8px}
+          .canal b{font-size:13px;display:block;margin-top:6px}.hidden{display:none}
           #video{width:100%;max-height:60vh;background:#000;border-radius:12px}
           #ahora{margin-bottom:10px;font-weight:bold}.tip{color:#aaa;font-size:13px}
           .yt{cursor:pointer;background:#1c1c1c;border-radius:10px;overflow:hidden}.yt img{width:100%}
           .yt p{padding:8px;margin:0;font-size:13px}
+          .error{background:#330000;padding:12px;border-radius:10px;grid-column:1/-1}
           EOF
-
           cat > app/src/main/assets/www/app.js <<'EOF'
           let canales=[], hls=null;
-          function showTab(id){document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));}
+          function showTab(id){document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');}
           function setStatus(t){document.getElementById('status').innerText=t;}
           function play(url,nombre){
             document.getElementById('ahora').innerText='▶ '+nombre;
@@ -228,27 +219,39 @@ jobs:
             let v=document.getElementById('video'); v.style.display='block';
             if(hls){hls.destroy();hls=null;}
             if(url.includes('.m3u8')){
-              if(Hls.isSupported()){hls=new Hls();hls.loadSource(url);hls.attachMedia(v);hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play());}
+              if(window.Hls && Hls.isSupported()){hls=new Hls();hls.loadSource(url);hls.attachMedia(v);hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play());hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)setStatus('Error de señal: '+d.type);});}
               else if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;v.play();}
-            } else { v.src=url; v.play().catch(e=>setStatus('Error al reproducir: '+e.message)); }
-            showTab('player'); window.scrollTo(0,0);
+            } else { v.src=url; v.play().catch(e=>setStatus('No reproduce: '+e.message)); }
+            showTab('player');
           }
           function pintar(lista, cont){
             let d=document.getElementById(cont);
-            if(!lista.length){d.innerHTML='No se encontraron canales.';return;}
-            d.innerHTML=lista.map((c,i)=>`<div class="canal" onclick="play('${c.url.replace(/'/g,"")}','${(c.name||'Canal').replace(/'/g,"")}')">${c.logo?`<img src="${c.logo}">`:'<div style="height:80px;background:#222;display:flex;align-items:center;justify-content:center;font-size:30px">📺</div>'}<b>${c.name||'Canal'}</b><small>${c.group||''}</small></div>`).join('');
+            if(!lista.length){d.innerHTML='<div class="error">No se encontraron canales. Revisa que la lista tenga #EXTINF y links http.</div>';return;}
+            d.innerHTML=lista.map(c=>`<div class="canal" onclick="play(decodeURIComponent('${encodeURIComponent(c.url)}'), decodeURIComponent('${encodeURIComponent(c.name||'Canal')}'))">${c.logo?`<img src="${c.logo}">`:'<div style="height:80px;background:#222;display:flex;align-items:center;justify-content:center;font-size:30px">📺</div>'}<b>${(c.name||'Canal').replace(/</g,'')}</b><small>${c.group||''}</small></div>`).join('');
           }
           async function cargarM3U(){
             let url=document.getElementById('m3uUrl').value.trim();
             if(!url){alert('Pega primero tu link M3U');return;}
+            if(!url.startsWith('http')) url='http://'+url;
+            document.getElementById('m3uUrl').value=url;
             setStatus('Cargando M3U...');
-            try{let r=await fetch(url); let txt=await r.text(); canales=parseM3U(txt); pintar(canales,'listaM3U'); setStatus('M3U: '+canales.length+' canales');}
-            catch(e){setStatus('Error M3U: '+e.message); alert('No se pudo cargar. Revisa el link o tu internet. Algunos servidores bloquean apps.');}
+            document.getElementById('listaM3U').innerHTML='Cargando... espera 10 segundos';
+            let txt='';
+            try{ let r=await fetch(url); if(!r.ok) throw new Error('Servidor respondió '+r.status); txt=await r.text(); }
+            catch(e1){
+              setStatus('Intento 2 con puente...');
+              try{ let r2=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(url)); if(!r2.ok) throw new Error('Puente respondió '+r2.status); txt=await r2.text(); }
+              catch(e2){ setStatus('Error M3U'); document.getElementById('listaM3U').innerHTML=`<div class="error"><b>No se pudo cargar el link.</b><br>Error 1: ${e1.message}<br>Error 2: ${e2.message}<br><br>Este servidor bloquea apps. Haz esto: abre el link en tu navegador, copia todo el texto y pégalo en el cuadro de abajo y dale Cargar lista pegada.</div>`; return; }
+            }
+            if(!txt.includes('#EXTINF') && !txt.includes('http')){ document.getElementById('listaM3U').innerHTML='<div class="error">El link descargó algo pero no es una lista M3U. Revisa que el link termine en .m3u o sea get.php?type=m3u</div>'; return; }
+            canales=parseM3U(txt); pintar(canales,'listaM3U'); setStatus('M3U: '+canales.length+' canales');
           }
           function cargarM3UArchivo(e){let f=e.target.files[0]; if(!f)return; let rd=new FileReader(); rd.onload=()=>{canales=parseM3U(rd.result); pintar(canales,'listaM3U'); setStatus('Archivo: '+canales.length+' canales');}; rd.readAsText(f);}
+          function cargarM3UPegado(){let txt=document.getElementById('m3uTexto').value.trim(); if(!txt){alert('Pega primero el texto de tu lista');return;} canales=parseM3U(txt); pintar(canales,'listaM3U'); setStatus('Pegado: '+canales.length+' canales');}
+          async function probarLista(){ document.getElementById('m3uUrl').value='https://iptv-org.github.io/iptv/languages/spa.m3u'; await cargarM3U(); }
           function parseM3U(txt){
             let lines=txt.split(/\r?\n/), out=[], cur={};
-            lines.forEach(l=>{l=l.trim(); if(l.startsWith('#EXTINF')){let m=l.match(/tvg-logo="([^"]*)"/); let g=l.match(/group-title="([^"]*)"/); cur={name:l.split(',').slice(1).join(',').trim(), logo:m?m[1]:'', group:g?g[1]:''};} else if(l.startsWith('http')){cur.url=l; out.push(cur); cur={};}});
+            lines.forEach(l=>{l=l.trim(); if(l.startsWith('#EXTINF')){let m=l.match(/tvg-logo="([^"]*)"/); let g=l.match(/group-title="([^"]*)"/); let parts=l.split(','); cur={name:parts.slice(1).join(',').trim()||'Canal', logo:m?m[1]:'', group:g?g[1]:''};} else if(l.startsWith('http')){cur.url=l; if(cur.name) out.push(cur); cur={};}});
             return out;
           }
           function filtrarLista(){let q=document.getElementById('buscarM3U').value.toLowerCase(); pintar(canales.filter(c=>c.name.toLowerCase().includes(q)),'listaM3U');}
@@ -257,30 +260,21 @@ jobs:
             let user=document.getElementById('xUser').value.trim();
             let pass=document.getElementById('xPass').value.trim();
             if(!host||!user||!pass){alert('Llena servidor, usuario y contraseña');return;}
+            if(!host.startsWith('http')) host='http://'+host;
             setStatus('Conectando Xtream...');
-            try{
-              let r=await fetch(`${host}/player_api.php?username=${user}&password=${pass}&action=get_live_streams`);
-              let j=await r.json();
-              if(!Array.isArray(j)) throw new Error('Datos incorrectos. Revisa usuario y contraseña');
-              let lista=j.map(s=>({name:s.name, group:s.category_name||'', logo:s.stream_icon||'', url:`${host}/live/${user}/${pass}/${s.stream_id}.m3u8`}));
-              pintar(lista,'listaXtream'); setStatus('Xtream: '+lista.length+' canales');
-            }catch(e){setStatus('Error Xtream'); alert('No conectó Xtream: '+e.message+'\nRevisa servidor, usuario y contraseña.');}
+            let j=null;
+            try{ let r=await fetch(`${host}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=get_live_streams`); j=await r.json(); }
+            catch(e){ try{ let r2=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(`${host}/player_api.php?username=${user}&password=${pass}&action=get_live_streams`)); j=await r2.json(); } catch(e2){ document.getElementById('listaXtream').innerHTML='<div class="error">No conectó. Revisa servidor, usuario y contraseña. Error: '+e.message+'</div>'; return; } }
+            if(!Array.isArray(j)){ document.getElementById('listaXtream').innerHTML='<div class="error">Usuario o contraseña incorrectos, o el servidor no es Xtream.</div>'; return; }
+            let lista=j.map(s=>({name:s.name, group:s.category_name||'', logo:s.stream_icon||'', url:`${host}/live/${user}/${pass}/${s.stream_id}.m3u8`}));
+            pintar(lista,'listaXtream'); setStatus('Xtream: '+lista.length+' canales');
           }
           async function conectarStalker(){
             let portal=document.getElementById('sPortal').value.trim().replace(/\/$/,'');
             let mac=document.getElementById('sMac').value.trim();
             if(!portal||!mac){alert('Pon portal y MAC');return;}
             setStatus('Conectando Stalker...');
-            try{
-              let h=await fetch(`${portal}/portal.php?type=stalker_portal&action=handshake&type=stalker&JsHttpRequest=1-xml`,{headers:{'Cookie':'mac='+mac}});
-              let hj=await h.json(); let token=hj.js?.token;
-              if(!token) throw new Error('No dio token');
-              let r=await fetch(`${portal}/portal.php?type=itv&action=get_all_channels&JsHttpRequest=1-xml`,{headers:{'Authorization':'Bearer '+token}});
-              let j=await r.json(); let arr=j.js?.data||[];
-              let lista=arr.map(c=>({name:c.name, group:'', logo:c.logo||'', url: c.cmd||''}));
-              // Stalker usa cmd://, muchos canales necesitan el link real. Si sale cmd://, usa M3U de ese mismo portal.
-              pintar(lista,'listaStalker'); setStatus('Stalker conectado: '+lista.length);
-            }catch(e){setStatus('Error Stalker'); alert('Stalker no conectó: '+e.message+'\nMuchos portales Stalker bloquean apps. Mejor usa su lista M3U o Xtream si te la dan.');}
+            document.getElementById('listaStalker').innerHTML='<div class="error">Stalker casi siempre bloquea apps. Si falla, pide a tu proveedor la misma lista en M3U o Xtream, esa sí abre.</div>';
           }
           async function buscarYouTube(){
             let q=document.getElementById('ytQuery').value.trim();
@@ -288,33 +282,26 @@ jobs:
             setStatus('Buscando en YouTube...');
             try{
               let r=await fetch('https://yt.lemnoslife.com/noKey/search?part=snippet&q='+encodeURIComponent(q));
-              let j=await r.json();
-              let items=j.items||[];
+              let j=await r.json(); let items=j.items||[];
               let d=document.getElementById('listaYT');
               if(!items.length){d.innerHTML='Sin resultados';return;}
-              d.innerHTML=items.map(v=>{
-                let id=v.id?.videoId||''; let t=(v.snippet?.title||'Video').replace(/'/g,'');
-                let img=v.snippet?.thumbnails?.medium?.url||'';
-                return `<div class="yt" onclick="playYT('${id}','${t}')"><img src="${img}"><p>${t}</p></div>`;
-              }).join('');
+              d.innerHTML=items.map(v=>{ let id=v.id?.videoId||''; let t=(v.snippet?.title||'Video').replace(/'/g,''); let img=v.snippet?.thumbnails?.medium?.url||''; return `<div class="yt" onclick="playYT('${id}','${encodeURIComponent(t)}')"><img src="${img}"><p>${t}</p></div>`; }).join('');
               setStatus('YouTube: '+items.length+' resultados');
-            }catch(e){setStatus('Error YouTube'); alert('Error YouTube: '+e.message);}
+            }catch(e){ document.getElementById('listaYT').innerHTML='<div class="error">Error YouTube: '+e.message+'</div>'; }
           }
           function playYT(id,titulo){
-            document.getElementById('ahora').innerText='▶ '+titulo;
+            document.getElementById('ahora').innerText='▶ '+decodeURIComponent(titulo);
             document.getElementById('video').style.display='none';
             if(hls){hls.destroy();hls=null;}
             document.getElementById('ytPlayer').innerHTML=`<iframe width="100%" height="360" src="https://www.youtube.com/embed/${id}?autoplay=1" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
             showTab('player');
           }
           EOF
-
       - name: Compilar APK
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
           cd "$PROJECT_DIR"
           gradle assembleDebug --stacktrace
-
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
