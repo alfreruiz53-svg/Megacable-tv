@@ -1,9 +1,6 @@
 name: Compilar APK MegaTV
 
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+on: push
 
 jobs:
   build:
@@ -21,105 +18,186 @@ jobs:
       - name: Instalar Gradle 8.5 a mano
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
-          unzip -q gradle-8.5-bin.zip -d /tmp
-          echo "/tmp/gradle-8.5/bin" >> $GITHUB_PATH
+          unzip -q gradle-8.5-bin.zip
+          echo "$PWD/gradle-8.5/bin" >> $GITHUB_PATH
 
       - name: Descomprimir proyecto
         run: |
-          unzip -q "MegaTV-Irapuato-APK-COMPLETO (1).zip" -d extracted
-          find extracted -type f | head -n 100
+          ls *.zip || true
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z"; done
+          # Buscar donde quedo la carpeta app
+          find . -maxdepth 4 -name "app" -type d > /tmp/dirs.txt
+          cat /tmp/dirs.txt
+          D=$(head -n 1 /tmp/dirs.txt | xargs dirname)
+          echo "$D" > /tmp/project_dir.txt
+          echo "PROJECT_DIR=$D"
 
       - name: Arreglar archivos rotos
         run: |
-          PROJECT_DIR=$(dirname $(find extracted -name "settings.gradle" | head -n 1))
-          echo "Proyecto en: $PROJECT_DIR"
-          echo "$PROJECT_DIR" > /tmp/project_dir.txt
+          PROJECT_DIR=$(cat /tmp/project_dir.txt)
+          echo "Usando $PROJECT_DIR"
           cd "$PROJECT_DIR"
+
           cat > settings.gradle <<'EOF'
           pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+            repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
           }
           dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+            repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+            repositories {
+              google()
+              mavenCentral()
+            }
           }
           rootProject.name = "MegaTV Irapuato"
           include ':app'
           EOF
+
           cat > build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.2.2' apply false
-              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+            id 'com.android.application' version '8.2.2' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
           }
           EOF
+
           cat > app/build.gradle <<'EOF'
           plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
+            id 'com.android.application'
+            id 'org.jetbrains.kotlin.android'
           }
           android {
-              namespace 'com.megatv.irapuato'
-              compileSdk 34
-              defaultConfig {
-                  applicationId 'com.megatv.irapuato'
-                  minSdk 21
-                  targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
+            namespace 'com.megatv.irapuato'
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.megatv.irapuato"
+              minSdk 21
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release { minifyEnabled false }
+              debug { minifyEnabled false }
+            }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+            kotlinOptions { jvmTarget = '17' }
           }
           dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'androidx.core:core-ktx:1.12.0'
+            implementation 'androidx.appcompat:appcompat:1.6.1'
+            implementation 'androidx.core:core-ktx:1.12.0'
+            implementation 'androidx.webkit:webkit:1.9.0'
           }
+          EOF
+
+          # --- ESTE ES EL ARREGLO DEL CIERRE ---
+          mkdir -p app/src/main/java/com/megatv/irapuato
+          mkdir -p app/src/main/res/values
+
+          cat > app/src/main/java/com/megatv/irapuato/MainActivity.kt <<'EOF'
+          package com.megatv.irapuato
+          import android.os.Bundle
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.webkit.WebChromeClient
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
+            private var webView: WebView? = null
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              try {
+                val w = WebView(this)
+                webView = w
+                val s: WebSettings = w.settings
+                s.javaScriptEnabled = true
+                s.domStorageEnabled = true
+                s.mediaPlaybackRequiresUserGesture = false
+                s.cacheMode = WebSettings.LOAD_DEFAULT
+                s.allowFileAccess = true
+                s.allowContentAccess = true
+                w.webViewClient = WebViewClient()
+                w.webChromeClient = WebChromeClient()
+                setContentView(w)
+                w.loadUrl("file:///android_asset/www/index.html")
+              } catch (e: Exception) {
+                val t = TextView(this)
+                t.text = "MegaTV Irapuato\n\nLa vista web no pudo iniciar en este telefono.\nError: " + e.message
+                t.textSize = 18f
+                t.setPadding(40, 80, 40, 40)
+                setContentView(t)
+              }
+            }
+            override fun onBackPressed() {
+              val w = webView
+              if (w != null && w.canGoBack()) { w.goBack() } else { super.onBackPressed() }
+            }
+            override fun onDestroy() {
+              try { webView?.destroy() } catch (e: Exception) {}
+              super.onDestroy()
+            }
+          }
+          EOF
+
+          cat > app/src/main/res/values/themes.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <style name="Theme.MegaTV" parent="Theme.AppCompat.Light.NoActionBar">
+              <item name="colorPrimary">#000000</item>
+              <item name="colorPrimaryDark">#000000</item>
+              <item name="colorAccent">#E60000</item>
+              <item name="android:windowBackground">#000000</item>
+            </style>
+          </resources>
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+            <application
+              android:allowBackup="true"
+              android:label="MegaTV Irapuato"
+              android:theme="@style/Theme.MegaTV"
+              android:usesCleartextTraffic="true">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true"
+                android:screenOrientation="landscape">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
           EOF
 
       - name: Mostrar codigo de la app
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
           cd "$PROJECT_DIR"
-          echo "=== AndroidManifest.xml ==="
-          find . -name "AndroidManifest.xml" -exec cat {} \;
           echo "=== MainActivity.kt ==="
-          find . -name "MainActivity.kt" -exec cat {} \;
+          cat app/src/main/java/com/megatv/irapuato/MainActivity.kt || echo "NO EXISTE"
           echo "=== ARCHIVOS EN app/src ==="
-          find app/src -type f | head -n 100
-          echo "=== app.js si existe ==="
-          cat app.js 2>/dev/null | head -n 100 || echo "no hay app.js en raiz"
+          find app/src -type f | sort
 
       - name: Compilar APK
         run: |
           PROJECT_DIR=$(cat /tmp/project_dir.txt)
           cd "$PROJECT_DIR"
-          ls -la
-          if [ -f "gradlew" ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug --stacktrace
-          else
-            gradle assembleDebug --stacktrace
-          fi
+          gradle assembleDebug --stacktrace
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: MegaTV-Irapuato-APK
-          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          path: "**/app/build/outputs/apk/debug/*.apk"
